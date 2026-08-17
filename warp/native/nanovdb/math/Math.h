@@ -622,7 +622,7 @@ public:
             mVec[2] = other[2];
         return *this;
     }
-#if defined(__CUDACC__) // the following functions only run on the GPU!
+#if defined(__CUDACC__) || defined(__HIPCC__) // the following functions only run on the GPU!
     /// @brief Device-only @c atomicMin component-wise.
     __device__ inline Coord& minComponentAtomic(const Coord& other) noexcept
     {
@@ -2663,7 +2663,7 @@ struct BBox<CoordT, false> : public BaseBBox<CoordT>
         return bbox;
     }
 
-#if defined(__CUDACC__) // the following functions only run on the GPU!
+#if defined(__CUDACC__) || defined(__HIPCC__) // the following functions only run on the GPU!
     /// @brief Device-only: atomically expand the box to enclose the integer point @a ijk.
     __device__ inline BBox& expandAtomic(const CoordT& ijk) noexcept
     {
