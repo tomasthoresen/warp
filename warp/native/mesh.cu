@@ -243,7 +243,12 @@ static void wp_mesh_free_device_allocations(const wp::Mesh& mesh, wp::Mesh* mesh
     free_device_on_stream(WP_CURRENT_CONTEXT, mesh.lowers, stream);
     free_device_on_stream(WP_CURRENT_CONTEXT, mesh.uppers, stream);
     free_device_on_stream(WP_CURRENT_CONTEXT, mesh.solid_angle_props, stream);
+#if defined(__HIP_PLATFORM_AMD__)
+    // descriptor blocks stay mapped on HIP; see wp_descriptor_alloc
+    wp_descriptor_free(WP_CURRENT_CONTEXT, mesh_device, sizeof(wp::Mesh));
+#else
     free_device_on_stream(WP_CURRENT_CONTEXT, mesh_device, stream);
+#endif
 }
 
 uint64_t wp_mesh_create_device(
@@ -290,7 +295,7 @@ uint64_t wp_mesh_create_device(
         }
     }
 
-    mesh_device = (wp::Mesh*)wp_alloc_device(WP_CURRENT_CONTEXT, sizeof(wp::Mesh), "(native:mesh)");
+    mesh_device = (wp::Mesh*)wp_descriptor_alloc(WP_CURRENT_CONTEXT, sizeof(wp::Mesh), "(native:mesh)");
     if (!mesh_device || !wp_memcpy_h2d(WP_CURRENT_CONTEXT, mesh_device, &mesh, sizeof(wp::Mesh)))
         return fail_creation();
 
@@ -359,7 +364,7 @@ void wp_mesh_destroy_device(uint64_t id)
 
         wp_free_device(WP_CURRENT_CONTEXT, mesh.lowers);
         wp_free_device(WP_CURRENT_CONTEXT, mesh.uppers);
-        wp_free_device(WP_CURRENT_CONTEXT, (wp::Mesh*)id);
+        wp_descriptor_free(WP_CURRENT_CONTEXT, (void*)id, sizeof(wp::Mesh));
 
         if (mesh.solid_angle_props) {
             wp_free_device(WP_CURRENT_CONTEXT, mesh.solid_angle_props);
