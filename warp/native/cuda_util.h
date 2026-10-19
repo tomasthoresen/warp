@@ -432,6 +432,7 @@ struct CaptureInfo {
     // The parent and its conditional bodies take turns capturing on the same stream.
     std::unordered_map<cudaGraph_t, CaptureFrontier> paused_frontiers;
 #endif
+    std::vector<CUstream> forked_streams;  // streams that joined this capture through an event wait (joined back on HIP)
 };
 
 struct StreamInfo {
