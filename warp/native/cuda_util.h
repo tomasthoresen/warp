@@ -420,6 +420,7 @@ struct CaptureInfo {
     std::atomic<bool> conditional_alloc_failed { false };
     cudaStreamCaptureMode mode = cudaStreamCaptureModeThreadLocal;  // mode used to open the capture (for pause/resume)
     std::vector<FreeInfo> tmp_allocs;  // temporary allocations owned by the graph (e.g., staged array fill values)
+    std::vector<CUstream> forked_streams;  // streams that joined this capture through an event wait (joined back on HIP)
 };
 
 struct StreamInfo {
