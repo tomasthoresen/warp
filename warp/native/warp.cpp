@@ -1224,6 +1224,7 @@ WP_API bool wp_cuda_stream_set_capture_dependencies(void* context, void* stream,
 {
     return false;
 }
+WP_API bool wp_cuda_any_capture_active() { return false; }
 WP_API int wp_cuda_stream_get_priority(void* stream) { return 0; }
 
 WP_API void* wp_cuda_event_create(void* context, unsigned flags) { return NULL; }
