@@ -6429,6 +6429,9 @@ def test_save_load_capture_if_skips_foreign_stream_launch(test, device):
     """Keep a launch on a stream outside the capture out of a saved conditional branch."""
     if not wp.is_conditional_graph_supported():
         test.skipTest("CUDA conditional graph nodes require Toolkit and driver 12.4+")
+    if device.is_hip:
+        # HIP emulates conditionals at capture time only; a loaded graph is rebuilt natively
+        test.skipTest("Rebuilding loaded conditional graphs needs native conditional nodes (not available on HIP)")
 
     n = 4
     captured = wp.zeros(n, dtype=float, device=device)
@@ -6492,6 +6495,9 @@ def test_save_load_capture_if_keeps_forked_stream_launch(test, device):
     """Keep a launch on a stream forked inside a conditional branch in the saved graph."""
     if not wp.is_conditional_graph_supported():
         test.skipTest("CUDA conditional graph nodes require Toolkit and driver 12.4+")
+    if device.is_hip:
+        # HIP emulates conditionals at capture time only; a loaded graph is rebuilt natively
+        test.skipTest("Rebuilding loaded conditional graphs needs native conditional nodes (not available on HIP)")
 
     n = 4
     forked = wp.zeros(n, dtype=float, device=device)
@@ -6521,6 +6527,9 @@ def test_save_load_capture_while_skips_foreign_stream_launch(test, device):
     """Keep a launch on a stream outside the capture out of a saved loop body."""
     if not wp.is_conditional_graph_supported():
         test.skipTest("CUDA conditional graph nodes require Toolkit and driver 12.4+")
+    if device.is_hip:
+        # HIP emulates conditionals at capture time only; a loaded graph is rebuilt natively
+        test.skipTest("Rebuilding loaded conditional graphs needs native conditional nodes (not available on HIP)")
 
     n = 4
     counter = wp.array([3], dtype=wp.int32, device=device)
