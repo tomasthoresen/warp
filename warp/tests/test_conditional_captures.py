@@ -1065,6 +1065,9 @@ def _assert_mempool_reclaimed(test, device, baseline):
 def test_body_allocation_lifetime(test, device: DeviceLike):
     """Callable bodies own persistent backing across replay and either destruction order."""
     with wp.ScopedDevice(device):
+        if device.is_hip:
+            # HIP emulates conditionals at capture time; a body that allocates memory is refused there
+            test.skipTest("Allocating inside a conditional body needs native conditional nodes (not available on HIP)")
         wp.load_module(device=device)
         for branch in ("on_true", "on_false", "while"):
             for release_array_first in (False, True):
@@ -1116,6 +1119,9 @@ def test_body_allocation_lifetime(test, device: DeviceLike):
 def test_failed_body_allocation_lifetime(test, device: DeviceLike):
     """Callback aborts and failed capture ends preserve live scratch without leaking dropped scratch."""
     with wp.ScopedDevice(device):
+        if device.is_hip:
+            # HIP emulates conditionals at capture time; a body that allocates memory is refused there
+            test.skipTest("Allocating inside a conditional body needs native conditional nodes (not available on HIP)")
         wp.load_module(device=device)
         condition = wp.ones(1, dtype=wp.int32)
         result = wp.zeros(4, dtype=wp.float32)
@@ -1190,6 +1196,9 @@ def test_failed_body_allocation_lifetime(test, device: DeviceLike):
 @unittest.skipUnless(wp.is_conditional_graph_supported(), "Conditional graph nodes not supported")
 def test_scratch_allocation_failure_aborts_capture(test, device):
     """Failed CUDA scratch allocations cannot publish a conditional graph."""
+    if wp.get_device(device).is_hip:
+        # limits the CUDA driver's memory pool through libcuda, and allocates inside conditional bodies
+        test.skipTest("Needs the CUDA driver's memory pool and native conditional nodes (not available on HIP)")
     _require_limited_native_pool(test, device)
     if run_test_in_subprocess(test, timeout=120):
         return
