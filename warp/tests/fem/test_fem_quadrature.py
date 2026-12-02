@@ -311,6 +311,9 @@ def test_conditional_restriction_rebuild(test, device: DeviceLike):
     with wp.ScopedDevice(device):
         if not device.is_mempool_enabled:
             test.skipTest("CUDA memory pools are required")
+        if device.is_hip:
+            # HIP emulates conditionals at capture time; a body that allocates memory is refused there
+            test.skipTest("Allocating inside a conditional body needs native conditional nodes (not available on HIP)")
 
         domain = fem.Cells(fem.Grid3D(res=wp.vec3i(2, 1, 1)))
         quadrature = fem.PicQuadrature(
