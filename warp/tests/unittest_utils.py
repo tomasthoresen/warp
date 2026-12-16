@@ -326,6 +326,8 @@ def _require_limited_native_pool(test, device):
     """
     if not device.is_mempool_supported:
         test.skipTest("CUDA memory pools are not supported")
+    if wp._src.context.runtime.is_hip:
+        test.skipTest("Bounded memory pools are created through the CUDA driver API")
     if wp._src.context.runtime.driver_version < (13, 0):
         test.skipTest("Limited-size CUDA memory pools require driver 13.0")
 
