@@ -451,7 +451,7 @@ bool check_cuda_result(cudaError_t code, const char* func, const char* file, int
     );
     // Clear the recorded error so later CUDA and CUB calls do not fail on it.
     // Sticky errors, such as illegal memory accesses, stay set.
-    cudaGetLastError();
+    (void)cudaGetLastError();  // hipGetLastError is declared nodiscard
     return false;
 }
 
