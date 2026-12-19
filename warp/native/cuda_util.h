@@ -412,7 +412,12 @@ struct FreeInfo {
     bool is_async = false;
 };
 
-#if !defined(__HIP_PLATFORM_AMD__) && CUDA_VERSION >= 12040
+#if defined(__HIP_PLATFORM_AMD__)
+// HIP reports the capture dependencies without edge data.
+struct CaptureFrontier {
+    std::vector<cudaGraphNode_t> nodes;
+};
+#elif CUDA_VERSION >= 12040
 struct CaptureFrontier {
     std::vector<cudaGraphNode_t> nodes;
     std::vector<cudaGraphEdgeData> edges;
@@ -428,7 +433,7 @@ struct CaptureInfo {
     std::atomic<bool> conditional_alloc_failed { false };
     cudaStreamCaptureMode mode = cudaStreamCaptureModeThreadLocal;  // mode used to open the capture (for pause/resume)
     std::vector<FreeInfo> tmp_allocs;  // temporary allocations owned by the graph (e.g., staged array fill values)
-#if !defined(__HIP_PLATFORM_AMD__) && CUDA_VERSION >= 12040
+#if defined(__HIP_PLATFORM_AMD__) || CUDA_VERSION >= 12040
     // The parent and its conditional bodies take turns capturing on the same stream.
     std::unordered_map<cudaGraph_t, CaptureFrontier> paused_frontiers;
 #endif

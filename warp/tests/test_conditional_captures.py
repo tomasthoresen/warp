@@ -1489,6 +1489,8 @@ def test_capture_dependencies_handles(test, device):
 
 @unittest.skipUnless(wp.is_conditional_graph_supported(), "Conditional graph nodes not supported")
 def test_capture_dependencies_handles_conditional(test, device):
+    if wp.get_device(device).is_hip:
+        test.skipTest("HIP emulates conditionals by splitting the capture; there is no conditional node to depend on")
     with wp.ScopedDevice(device):
         n = 16
         a = wp.zeros(n, dtype=wp.float32)
@@ -1530,6 +1532,8 @@ def test_capture_dependencies_not_capturing(test, device):
 
 @unittest.skipUnless(wp.is_conditional_graph_supported(), "Conditional graph nodes not supported")
 def test_capture_while_dependencies(test, device):
+    if wp.get_device(device).is_hip:
+        test.skipTest("HIP emulates conditionals by splitting the capture; there is no conditional node to depend on")
     with wp.ScopedDevice(device):
         n = 4
         a, b, out = wp.zeros(n, dtype=wp.float32), wp.zeros(n, dtype=wp.float32), wp.zeros(n, dtype=wp.float32)
@@ -1567,6 +1571,8 @@ def test_capture_while_dependencies(test, device):
 
 @unittest.skipUnless(wp.is_conditional_graph_supported(), "Conditional graph nodes not supported")
 def test_capture_if_dependencies(test, device):
+    if wp.get_device(device).is_hip:
+        test.skipTest("HIP emulates conditionals by splitting the capture; there is no conditional node to depend on")
     with wp.ScopedDevice(device):
         n = 4
         a, b, out = wp.zeros(n, dtype=wp.float32), wp.zeros(n, dtype=wp.float32), wp.zeros(n, dtype=wp.float32)
@@ -1653,6 +1659,33 @@ def test_capture_dependencies_pause(test, device):
 
 
 @unittest.skipUnless(wp.is_conditional_graph_supported(), "Capture pause/resume requires CUDA 12.4")
+def test_capture_dependencies_pause_frontier(test, device):
+    """A pause keeps the dependency set, checked without reading the graph edges."""
+    with wp.ScopedDevice(device):
+        a, b = (wp.zeros(4, dtype=float) for _ in range(2))
+        wp.load_module(device=device)
+        with wp.ScopedCapture(force_module_load=False) as capture:
+            (left,), (right,) = capture_branches((a, b), (1.0, 2.0))
+            wp.capture_set_dependencies(())
+            capture_resume(capture_pause())
+            test.assertEqual(wp.capture_get_dependencies(), ())
+
+            wp.capture_set_dependencies((left,))
+            capture_resume(capture_pause())
+            test.assertEqual(wp.capture_get_dependencies(), (left,))
+            launch_multiply_by_two(a)
+            (after,) = wp.capture_get_dependencies()
+
+            wp.capture_set_dependencies((after, right))
+            capture_resume(capture_pause())
+            test.assertEqual(set(wp.capture_get_dependencies()), {after, right})
+
+        wp.capture_launch(capture.graph)
+        np.testing.assert_array_equal(a.numpy(), 2.0)
+        np.testing.assert_array_equal(b.numpy(), 2.0)
+
+
+@unittest.skipUnless(wp.is_conditional_graph_supported(), "Capture pause/resume requires CUDA 12.4")
 def test_capture_dependencies_pause_edge_data(test, device):
     """Pausing must preserve the outgoing port and dependency type of programmatic edges."""
     driver = _load_cuda_driver()
@@ -1725,6 +1758,8 @@ def test_capture_while_condition_unjoined_branch(test, device):
 
 @unittest.skipUnless(wp.is_conditional_graph_supported(), "Conditional graph nodes not supported")
 def test_capture_dependencies_nested(test, device):
+    if wp.get_device(device).is_hip:
+        test.skipTest("HIP emulates conditionals by splitting the capture; there is no conditional node to depend on")
     with wp.ScopedDevice(device):
         n = 4
         a, b, out = wp.zeros(n, dtype=wp.float32), wp.zeros(n, dtype=wp.float32), wp.zeros(n, dtype=wp.float32)
@@ -1770,6 +1805,8 @@ def test_capture_dependencies_nested(test, device):
 
 @unittest.skipUnless(wp.is_conditional_graph_supported(), "Conditional graph nodes not supported")
 def test_capture_dependencies_body_raises(test, device):
+    if wp.get_device(device).is_hip:
+        test.skipTest("HIP emulates conditionals by splitting the capture; there is no conditional node to depend on")
     with wp.ScopedDevice(device):
         n = 4
         a, b = wp.zeros(n, dtype=wp.float32), wp.zeros(n, dtype=wp.float32)
@@ -2164,6 +2201,12 @@ add_function_test(
 )
 add_function_test(
     TestConditionalCaptures, "test_capture_dependencies_pause", test_capture_dependencies_pause, devices=cuda_devices
+)
+add_function_test(
+    TestConditionalCaptures,
+    "test_capture_dependencies_pause_frontier",
+    test_capture_dependencies_pause_frontier,
+    devices=cuda_devices,
 )
 add_function_test(
     TestConditionalCaptures,
