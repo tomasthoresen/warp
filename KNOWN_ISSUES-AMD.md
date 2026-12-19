@@ -34,6 +34,10 @@ Differences from CUDA:
 - `wp.capture_debug_dot_print()` of a split graph writes one `digraph` per
   piece, in launch order, each preceded by a `//` comment naming the piece.
   The host-side condition reads are not graph nodes and do not appear.
+- A conditional is not a node. After `wp.capture_while()` or
+  `wp.capture_if()`, `wp.capture_get_dependencies()` returns an empty tuple,
+  and handles obtained before the conditional belong to an earlier piece and
+  cannot be passed to `wp.capture_set_dependencies()` afterwards.
 
 ### External events in replayed graphs
 
