@@ -5168,9 +5168,25 @@ bool wp_cuda_graph_pause_capture(void* context, void* stream, void** graph_ret)
     stream_info->capture->paused_frontiers[graph] = std::move(frontier);
     *graph_ret = graph;
     return true;
+#elif defined(__HIP_PLATFORM_AMD__)
+    // HIP reports the frontier nodes but no edge data. A stream that is not
+    // the one where capture began has no record to keep them in; its resume
+    // falls back to the leaf nodes of the graph.
+    StreamInfo* stream_info = get_stream_info(cuda_stream);
+    CaptureInfo* capture = stream_info ? stream_info->capture : nullptr;
+    CaptureFrontier frontier;
+    bool have_frontier = capture && get_capture_dependencies(cuda_stream, frontier.nodes);
+
+    cudaGraph_t graph = nullptr;
+    if (!check_cuda(cudaStreamEndCapture(cuda_stream, &graph)))
+        return false;
+    if (have_frontier)
+        capture->paused_frontiers[graph] = std::move(frontier);
+    *graph_ret = graph;
+    return true;
 #else
-    // HIP and older CUDA toolkits cannot report the capture frontier with
-    // its edge data; resume falls back to the leaf nodes of the graph.
+    // Older CUDA toolkits cannot report the capture frontier with its edge
+    // data; resume falls back to the leaf nodes of the graph.
     if (!check_cuda(cudaStreamEndCapture(cuda_stream, (cudaGraph_t*)graph_ret)))
         return false;
     return true;
@@ -5219,6 +5235,15 @@ bool wp_cuda_graph_resume_capture(void* context, void* stream, void* graph)
         frontiers.erase(saved);
 #else
     std::vector<cudaGraphNode_t> leaf_nodes;
+#if defined(__HIP_PLATFORM_AMD__)
+    // An empty saved frontier is meaningful, as on CUDA.
+    auto& frontiers = capture->paused_frontiers;
+    auto saved = frontiers.find(cuda_graph);
+    if (saved != frontiers.end()) {
+        leaf_nodes = std::move(saved->second.nodes);
+        frontiers.erase(saved);
+    } else
+#endif
     if (!get_graph_leaf_nodes_always(cuda_graph, leaf_nodes))
         return false;
 
