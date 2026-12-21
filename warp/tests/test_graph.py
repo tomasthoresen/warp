@@ -2209,6 +2209,66 @@ add_function_test(
     devices=devices_with_graph_capture_allocation_and_cuda_graph_module_load,
 )
 
+
+def test_cuda_graph_copy_kernel_nodes(test, device):
+    """Copy-kernel nodes copy exactly the requested bytes, also after they are retargeted."""
+    core = wp._src.context.runtime.core
+    sizes = (1, 3, 4, 15, 16, 17, 64, 1000, 65537)
+    count = len(sizes)
+    guard = 32
+    rng = np.random.default_rng(7)
+
+    def sources():
+        return [wp.array(rng.integers(0, 256, size, dtype=np.uint8), device=device) for size in sizes]
+
+    def destinations(fill):
+        return [wp.full(size + 2 * guard, fill, dtype=wp.uint8, device=device) for size in sizes]
+
+    def pointers(arrays, offset=0):
+        return (ctypes.c_void_p * count)(*[a.ptr + offset for a in arrays])
+
+    def check(dsts, srcs, offset, fill):
+        for dst, src, size in zip(dsts, srcs, sizes, strict=True):
+            expected = np.full(size + 2 * guard, fill, dtype=np.uint8)
+            expected[offset : offset + size] = src.numpy()
+            assert_np_equal(dst.numpy(), expected)
+
+    src_a, src_b = sources(), sources()
+    dst_a, dst_b = destinations(0xA5), destinations(0x5A)
+    c_sizes = (ctypes.c_size_t * count)(*sizes)
+    nodes = (ctypes.c_void_p * count)()
+
+    # the first destinations are 16-byte aligned, the second start at an odd address
+    with wp.ScopedCapture(device=device) as capture:
+        inserted = core.wp_cuda_graph_insert_memcpy_batch(
+            device.context, device.stream.cuda_stream, pointers(dst_a, 16), pointers(src_a), c_sizes, None, count, nodes
+        )
+    test.assertTrue(inserted, wp._src.context.runtime.get_error_string())
+
+    wp.capture_launch(capture.graph)
+    check(dst_a, src_a, 16, 0xA5)
+
+    updated = core.wp_cuda_graph_update_memcpy_batch(
+        device.context, capture.graph.graph_exec, nodes, pointers(dst_b, 17), pointers(src_b), c_sizes, None, count
+    )
+    test.assertTrue(updated, wp._src.context.runtime.get_error_string())
+
+    wp.capture_launch(capture.graph)
+    check(dst_b, src_b, 17, 0x5A)
+    # the first destinations are not written again
+    check(dst_a, src_a, 16, 0xA5)
+
+    # a destination that is 4-byte but not 16-byte aligned
+    dst_c = destinations(0x3C)
+    updated = core.wp_cuda_graph_update_memcpy_batch(
+        device.context, capture.graph.graph_exec, nodes, pointers(dst_c, 4), pointers(src_a), c_sizes, None, count
+    )
+    test.assertTrue(updated, wp._src.context.runtime.get_error_string())
+
+    wp.capture_launch(capture.graph)
+    check(dst_c, src_a, 4, 0x3C)
+
+
 # CUDA-only tests
 cuda_devices = get_selected_cuda_test_devices_with_mempool()
 
@@ -2219,6 +2279,12 @@ cuda_devices = get_selected_cuda_test_devices_with_mempool()
 # returns null on gfx1151. Scope these tests to non-HIP CUDA devices.
 graph_mem_node_devices = [device for device in cuda_devices if not device.is_hip]
 
+add_function_test(
+    TestGraph,
+    "test_cuda_graph_copy_kernel_nodes",
+    test_cuda_graph_copy_kernel_nodes,
+    devices=cuda_devices,
+)
 add_function_test(
     TestGraph,
     "test_cuda_capture_apic_disabled_does_not_retain_caller",
