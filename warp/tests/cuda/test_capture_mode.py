@@ -157,6 +157,9 @@ def test_relaxed_capture_failed_graph_launch_releases_exec(test, device):
     stream. A graph that allocates memory can have only one executable at a time, so the
     later launch fails if the failed attempt kept its executable.
     """
+    if device.is_hip:
+        test.skipTest("HIP accepts a graph upload on a capturing stream, so the first launch does not fail")
+
     # the graph only gets a memory allocation node if the array comes from the memory pool
     with wp.ScopedDevice(device), wp.ScopedMempool(device, enable=True):
         wp.load_module(device=device)
