@@ -25,23 +25,11 @@ find /opt/rocm -name rocminfo -executable 2>/dev/null
 
 ## Choosing a ROCm version
 
-**Recommended: ROCm 7.14.1.** ROCm 7.14.0 and 7.2.x are also validated; 7.2.x
-remains necessary for one workload class below.
+**Use ROCm 7.14.1.** ROCm 7.14.0 is also validated.
 
-The two releases fail in opposite directions:
-
-**ROCm 7.2.x does not reclaim memory allocated inside a captured graph.** Every
-graph replay leaks, so sustained simulation degrades badly: the ANYmal C
-walking example loses most of its throughput within a few hundred frames and
-keeps degrading. On ROCm 7.14 the same example holds a steady rate.
-
-**ROCm 7.14 fails small device allocations under capture-heavy load.**
-`hipMalloc` returns NULL for small requests while most device memory is free,
-which makes several Newton test modules fail.
-
-For sustained simulation and reinforcement-learning rollouts, use 7.14.1. For
-workloads that trip the allocation failure, 7.2.x remains necessary. Both are
-described in `KNOWN_ISSUES-AMD.md`.
+ROCm 7.2.x does not reclaim memory allocated inside a captured graph. Every
+graph replay leaks, so sustained simulation slows down progressively. The
+defect reproduces without Warp. ROCm 7.14 reclaims the memory.
 
 Two 7.14 specifics:
 
@@ -313,7 +301,7 @@ The defaults are the validated configuration: the fast float atomics are on, the
 
 `WARP_HIP_FAST_FP_ATOMICS` matters if a kernel funnels a reduction through one
 atomic address, where HIP's own lowering is slow — see
-[Single-address atomic contention](KNOWN_ISSUES-AMD.md#single-address-atomic-contention).
+[float32 atomic adds use the hardware instruction](KNOWN_ISSUES-AMD.md#float32-atomic-adds-use-the-hardware-instruction).
 It is safe on Warp's own allocations, including the UMA hybrid allocator and
 `ReadbackBuffer`, which are marked coarse-grained so the hardware instruction
 works on them. It is **not** safe on managed memory Warp did not allocate that

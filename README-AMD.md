@@ -168,6 +168,7 @@ In a process that uses both, import `torch` before `warp`.
   the container route, tested configuration, build options, optional settings,
   troubleshooting.
 - [KNOWN_ISSUES-AMD.md](KNOWN_ISSUES-AMD.md): known issues of this build.
+- [TESTS-AMD.md](TESTS-AMD.md): tests skipped or expected to fail on HIP.
 - [Warp documentation](https://nvidia.github.io/warp/stable/).
 
 ## License
