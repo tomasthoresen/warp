@@ -273,6 +273,12 @@ static inline hiprtcResult nvrtcGetSupportedArchs(int* archs)
 #ifndef cudaGraphAddMemFreeNode
 #define cudaGraphAddMemFreeNode hipGraphAddMemFreeNode
 #endif  // cudaGraphAddMemFreeNode
+#ifndef cudaGraphAddKernelNode
+#define cudaGraphAddKernelNode hipGraphAddKernelNode
+#endif  // cudaGraphAddKernelNode
+#ifndef cudaGraphExecKernelNodeSetParams
+#define cudaGraphExecKernelNodeSetParams hipGraphExecKernelNodeSetParams
+#endif  // cudaGraphExecKernelNodeSetParams
 #ifndef cudaGraphAddMemcpyNode1D
 #define cudaGraphAddMemcpyNode1D hipGraphAddMemcpyNode1D
 #endif  // cudaGraphAddMemcpyNode1D
@@ -517,6 +523,7 @@ using CUlaunchConfig = hipLaunchConfig_t;
 using CUmipmappedArray = hipMipmappedArray_t;
 using CUmemorytype = hipMemoryType;
 using cudaMemAllocNodeParams = hipMemAllocNodeParams;
+using cudaKernelNodeParams = hipKernelNodeParams;
 #define CU_GRAPH_NODE_TYPE_MEM_ALLOC hipGraphNodeTypeMemAlloc
 #define CU_GRAPH_NODE_TYPE_MEM_FREE hipGraphNodeTypeMemFree
 #define CU_RESOURCE_TYPE_MIPMAPPED_ARRAY HIP_RESOURCE_TYPE_MIPMAPPED_ARRAY
