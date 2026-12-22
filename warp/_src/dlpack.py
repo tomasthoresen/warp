@@ -503,10 +503,14 @@ def _unpack_scalar_array(tensor_ptr: int) -> warp.array | None:
     if device_type == DLDeviceType.kDLCPU:
         device = runtime.cpu_device
         pinned = False
-    elif device_type == DLDeviceType.kDLCUDAHost:
+    elif device_type == DLDeviceType.kDLCUDAHost or device_type == DLDeviceType.kDLROCMHost:
         device = runtime.cpu_device
         pinned = True
-    elif device_type == DLDeviceType.kDLCUDA or device_type == DLDeviceType.kDLCUDAManaged:
+    elif (
+        device_type == DLDeviceType.kDLCUDA
+        or device_type == DLDeviceType.kDLCUDAManaged
+        or device_type == DLDeviceType.kDLROCM
+    ):
         if not 0 <= device_id < len(runtime.cuda_devices):
             return None
         device = runtime.cuda_devices[device_id]
