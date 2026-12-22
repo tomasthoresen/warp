@@ -72,6 +72,20 @@ def inc(a: wp.array[float]):
     a[tid] = a[tid] + 1.0
 
 
+def test_dlpack_scalar_fast_path(test, device):
+    """Import a scalar array through the fast path, without the general unpacking."""
+    a1 = wp.array(data=np.arange(N, dtype=np.float32), device=device)
+
+    with mock.patch.object(wp._src.dlpack, "_unpack_array", side_effect=AssertionError("general path taken")):
+        a2 = wp.from_dlpack(wp.to_dlpack(a1))
+
+    test.assertEqual(a1.ptr, a2.ptr)
+    test.assertEqual(a1.device, a2.device)
+    test.assertEqual(a1.dtype, a2.dtype)
+    test.assertEqual(a1.shape, a2.shape)
+    assert_np_equal(a1.numpy(), a2.numpy())
+
+
 def test_dlpack_warp_to_warp(test, device):
     a1 = wp.array(data=np.arange(N, dtype=np.float32), device=device)
 
@@ -1070,6 +1084,7 @@ devices = get_test_devices()
 
 add_function_test(TestDLPack, "test_dlpack_warp_to_warp", test_dlpack_warp_to_warp, devices=devices)
 add_function_test(TestDLPack, "test_dlpack_byte_offset", test_dlpack_byte_offset, devices=devices)
+add_function_test(TestDLPack, "test_dlpack_scalar_fast_path", test_dlpack_scalar_fast_path, devices=devices)
 add_function_test(TestDLPack, "test_dlpack_bool_round_trip", test_dlpack_bool_round_trip, devices=devices)
 add_function_test(TestDLPack, "test_dlpack_bool_aliases", test_dlpack_bool_aliases, devices=devices)
 add_function_test(
