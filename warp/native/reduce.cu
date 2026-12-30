@@ -12,6 +12,12 @@
 #include "hip_util.h"
 #include <hipcub/hipcub.hpp>
 namespace cub = hipcub;
+// hipCUB has no libcu++; map the functor the reductions use onto rocPRIM's.
+namespace cuda {
+namespace std {
+template <class T = void> using plus = ::rocprim::plus<T>;
+}
+}
 #else
 #include <cub/device/device_reduce.cuh>
 #include <cuda/std/functional>
