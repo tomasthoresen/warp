@@ -187,6 +187,10 @@ struct DeviceInfo {
     int managed_memory = 0;
     int concurrent_managed_access = 0;
     int is_mempool_supported = 0;
+#if defined(__HIP_PLATFORM_AMD__)
+    // memory pool usage at the last reset of the high-water mark
+    uint64_t hip_mempool_high_floor = 0;
+#endif
     int is_uma = 0;  // Unified Memory Architecture (APU/iGPU) — use managed memory
     int sm_count = 0;
     int is_ipc_supported = -1;
@@ -3602,6 +3606,12 @@ uint64_t wp_cuda_device_get_mempool_used_mem_high(int ordinal)
         return 0;
     }
 
+#if defined(__HIP_PLATFORM_AMD__)
+    // A reset leaves ROCm's mark at zero until the next allocation. Report the usage at the reset until then.
+    if (g_devices[ordinal].hip_mempool_high_floor > mem_high_water_mark)
+        mem_high_water_mark = g_devices[ordinal].hip_mempool_high_floor;
+#endif
+
     return mem_high_water_mark;
 }
 
@@ -3621,12 +3631,25 @@ int wp_cuda_device_reset_mempool_used_mem_high(int ordinal)
         return 0;
     }
 
+#if defined(__HIP_PLATFORM_AMD__)
+    // ROCm restarts the mark from zero, not from current usage. Keep the usage at the reset as its floor.
+    uint64_t mem_used = 0;
+    if (!check_cuda(cudaMemPoolGetAttribute(pool, cudaMemPoolAttrUsedMemCurrent, &mem_used))) {
+        fprintf(stderr, "Warp error: Failed to reset memory pool high-water mark on device %d\n", ordinal);
+        return 0;
+    }
+#endif
+
     // CUDA takes zero as the reset request and starts tracking from current usage.
     uint64_t zero = 0;
     if (!check_cuda(cudaMemPoolSetAttribute(pool, cudaMemPoolAttrUsedMemHigh, &zero))) {
         fprintf(stderr, "Warp error: Failed to reset memory pool high-water mark on device %d\n", ordinal);
         return 0;
     }
+
+#if defined(__HIP_PLATFORM_AMD__)
+    g_devices[ordinal].hip_mempool_high_floor = mem_used;
+#endif
 
     return 1;  // success
 }

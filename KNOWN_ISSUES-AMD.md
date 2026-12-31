@@ -386,6 +386,10 @@ Skipped on HIP:
 - `test_linear_solvers` `test_solver_capture_replay`, the saved-and-loaded
   replay of the `use_graph=True` subtests — needs native conditional
   nodes; the direct replay of those graphs runs.
+- `cuda/test_mempool` `test_mempool_reset_peak` — allocations outside graph
+  capture use the plain allocator on HIP, so
+  `get_mempool_used_mem_current` and `get_mempool_used_mem_high` do not count
+  them. The test runs with `WARP_HIP_USE_ASYNC_POOL=1`.
 - `deterministic/` GPU tests — deterministic mode not bit-reproducible.
 - `tile/test_tile_shared_memory` `test_tile_shared_mem_large`,
   `tile/test_tile_view` `test_tile_assign_2d`, `tile/test_tile_reduce` 3D

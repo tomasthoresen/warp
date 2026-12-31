@@ -3,6 +3,7 @@
 
 import ctypes
 import gc
+import os
 import sys
 import threading
 import unittest
@@ -158,6 +159,8 @@ def test_mempool_usage_queries(test, device):
 
 def test_mempool_reset_peak(test, device):
     """Resetting the peak preserves live allocations and lets a smaller step set a new peak."""
+    if wp.get_device(device).is_hip and os.environ.get("WARP_HIP_USE_ASYNC_POOL") != "1":
+        test.skipTest("HIP: allocations outside graph capture bypass the memory pool and its usage counters")
     with wp.ScopedMempool(device, True):
         persistent = wp.ones(1, dtype=wp.int32, device=device)
         wp.synchronize_device(device)
