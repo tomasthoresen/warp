@@ -1299,9 +1299,18 @@ template <typename T> inline CUDA_CALLABLE T check_expm1_result(T a, T result)
     return result;
 }
 
-inline CUDA_CALLABLE half expm1(half a) { return check_expm1_result(a, half(::expm1f(float(a)))); }
-inline CUDA_CALLABLE float expm1(float a) { return check_expm1_result(a, ::expm1f(a)); }
-inline CUDA_CALLABLE double expm1(double a) { return check_expm1_result(a, ::expm1(a)); }
+#if defined(__HIP_DEVICE_COMPILE__)
+// ROCm's device expm1 returns +0 for an argument of -0. IEEE 754 returns the argument.
+inline CUDA_CALLABLE float wp_expm1f(float a) { return a == 0.0f ? a : ::expm1f(a); }
+inline CUDA_CALLABLE double wp_expm1(double a) { return a == 0.0 ? a : ::expm1(a); }
+#else
+inline CUDA_CALLABLE float wp_expm1f(float a) { return ::expm1f(a); }
+inline CUDA_CALLABLE double wp_expm1(double a) { return ::expm1(a); }
+#endif
+
+inline CUDA_CALLABLE half expm1(half a) { return check_expm1_result(a, half(wp_expm1f(float(a)))); }
+inline CUDA_CALLABLE float expm1(float a) { return check_expm1_result(a, wp_expm1f(a)); }
+inline CUDA_CALLABLE double expm1(double a) { return check_expm1_result(a, wp_expm1(a)); }
 
 #if defined(__HIP_DEVICE_COMPILE__)
 // On HIP/ROCm, ::powf/::pow evaluate integer exponents via the general
@@ -1826,7 +1835,7 @@ inline CUDA_CALLABLE bfloat16 exp(bfloat16 a)
 #endif
     return result;
 }
-inline CUDA_CALLABLE bfloat16 expm1(bfloat16 a) { return check_expm1_result(a, bfloat16(::expm1f(float(a)))); }
+inline CUDA_CALLABLE bfloat16 expm1(bfloat16 a) { return check_expm1_result(a, bfloat16(wp_expm1f(float(a)))); }
 inline CUDA_CALLABLE bfloat16 pow(bfloat16 a, bfloat16 b)
 {
     float result = ::powf(float(a), float(b));
